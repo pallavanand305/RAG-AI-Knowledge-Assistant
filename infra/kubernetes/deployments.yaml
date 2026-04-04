@@ -1,0 +1,124 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway-service
+  namespace: rag-platform
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api-gateway-service
+  template:
+    metadata:
+      labels:
+        app: api-gateway-service
+    spec:
+      containers:
+        - name: api-gateway-service
+          image: rag-api-gateway:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: rag-secrets
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  namespace: rag-platform
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: auth-service
+  template:
+    metadata:
+      labels:
+        app: auth-service
+    spec:
+      containers:
+        - name: auth-service
+          image: rag-auth-service:latest
+          ports:
+            - containerPort: 8002
+          envFrom:
+            - secretRef:
+                name: rag-secrets
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: embedding-service
+  namespace: rag-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: embedding-service
+  template:
+    metadata:
+      labels:
+        app: embedding-service
+    spec:
+      containers:
+        - name: embedding-service
+          image: rag-embedding-service:latest
+          ports:
+            - containerPort: 8004
+          volumeMounts:
+            - name: faiss-storage
+              mountPath: /data
+      volumes:
+        - name: faiss-storage
+          persistentVolumeClaim:
+            claimName: faiss-pvc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-orchestration-service
+  namespace: rag-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: llm-orchestration-service
+  template:
+    metadata:
+      labels:
+        app: llm-orchestration-service
+    spec:
+      containers:
+        - name: llm-orchestration-service
+          image: rag-llm-service:latest
+          ports:
+            - containerPort: 8005
+          envFrom:
+            - secretRef:
+                name: rag-secrets
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: query-processing-service
+  namespace: rag-platform
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: query-processing-service
+  template:
+    metadata:
+      labels:
+        app: query-processing-service
+    spec:
+      containers:
+        - name: query-processing-service
+          image: rag-query-service:latest
+          ports:
+            - containerPort: 8006
+          envFrom:
+            - secretRef:
+                name: rag-secrets

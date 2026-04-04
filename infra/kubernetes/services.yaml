@@ -1,0 +1,73 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway-service
+  namespace: rag-platform
+spec:
+  selector:
+    app: api-gateway-service
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: LoadBalancer
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  namespace: rag-platform
+spec:
+  selector:
+    app: auth-service
+  ports:
+    - port: 8002
+      targetPort: 8002
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: embedding-service
+  namespace: rag-platform
+spec:
+  selector:
+    app: embedding-service
+  ports:
+    - port: 8004
+      targetPort: 8004
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-orchestration-service
+  namespace: rag-platform
+spec:
+  selector:
+    app: llm-orchestration-service
+  ports:
+    - port: 8005
+      targetPort: 8005
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: query-processing-service
+  namespace: rag-platform
+spec:
+  selector:
+    app: query-processing-service
+  ports:
+    - port: 8006
+      targetPort: 8006
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: faiss-pvc
+  namespace: rag-platform
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
