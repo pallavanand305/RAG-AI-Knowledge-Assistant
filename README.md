@@ -1,254 +1,70 @@
-# RAG AI Platform
+﻿# RAG AI Knowledge Assistant
 
-A production-ready, microservices-based Retrieval-Augmented Generation (RAG) system. Upload documents, ask questions, get accurate context-aware answers powered by LLMs.
+A microservices-based Retrieval-Augmented Generation (RAG) project for document ingestion and question answering.
 
----
+## What it does
 
-## Architecture
+- Provides a gateway API (`api-gateway-service`) that routes requests to backend services.
+- Supports document upload/ingestion and question answering endpoints (gateway routes include auth login, document upload/get, and query ask).
+- Includes separate services for auth, document ingestion, embeddings, LLM orchestration, and query processing.
+- Uses a FAISS-based vector store path in the embedding service configuration (via docker-compose env vars).
 
-```
-Client (Web / Postman)
-        │
-        ▼
-api-gateway-service  (:8000)
-        │
-   ┌────┼────────────────┐
-   ▼    ▼                ▼
-auth  document-       query-processing-service
-service ingestion-    (:8006)
-(:8002) service            │
-        (:8003)       ┌────┴────┐
-            │         ▼         ▼
-            └──► embedding-  llm-orchestration-
-                 service     service
-                 (:8004)     (:8005)
-                    │
-                 FAISS Vector Store (/data)
+## Tech stack
 
-External:
-  AWS S3  ← document-ingestion-service
-```
+- Python / FastAPI (service code)
+- Docker / Docker Compose
+- FAISS + sentence-transformers (embedding service, per compose/env/README in repo)
+- LLM providers configurable (OpenAI / Ollama via env)
+- AWS S3 for document storage (ingestion service env)
 
-### RAG Pipeline
+## Project layout
 
-```
-Ingestion:  Upload → Chunk → Embed → Index (FAISS) → Store (S3)
-Query:      Question → Embed → Similarity Search → Build Prompt → LLM → Answer
-```
+- `services/` – microservices (api-gateway, auth, document-ingestion, embedding, llm-orchestration, query-processing)
+- `shared/` – shared code/utilities
+- `infra/` – infrastructure assets
+- `scripts/` – helper scripts
+- `tests/` – tests
+- `docker-compose.yml` – local multi-service setup
 
----
-
-## Tech Stack
-
-| Layer | Technology |
-|---|---|
-| API Gateway | FastAPI |
-| Auth | JWT (python-jose + bcrypt) |
-| Embeddings | sentence-transformers (all-MiniLM-L6-v2) |
-| Vector DB | FAISS (swappable to Pinecone/Chroma) |
-| LLM | OpenAI GPT / Ollama (Mistral, LLaMA) |
-| Document Parsing | pdfplumber + LangChain splitter |
-| File Storage | AWS S3 |
-| Containerization | Docker + Docker Compose |
-| Orchestration | Kubernetes |
-| CI/CD | GitHub Actions |
-
----
-
-## Services
-
-| Service | Port | Responsibility |
-|---|---|---|
-| api-gateway-service | 8000 | Single entry point, request routing |
-| auth-service | 8002 | JWT registration, login, token verification |
-| document-ingestion-service | 8003 | Upload, parse, chunk, trigger embedding |
-| embedding-service | 8004 | Generate embeddings, FAISS index management |
-| llm-orchestration-service | 8005 | LLM calls (OpenAI / Ollama), streaming |
-| query-processing-service | 8006 | Retrieve context, build prompt, return answer |
-
----
-
-## API Reference
-
-```
-POST   /api/v1/auth/login
-POST   /api/v1/documents/upload
-GET    /api/v1/documents/{id}
-POST   /api/v1/query/ask
-GET    /api/v1/health
-```
-
-### Example: Ask a question
-
-```bash
-curl -X POST http://localhost:8000/api/v1/query/ask \
-  -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" \
-  -d '{"query": "What is the refund policy?", "top_k": 5}'
-```
-
-### Example: Upload a document
-
-```bash
-curl -X POST http://localhost:8000/api/v1/documents/upload \
-  -H "Authorization: Bearer <token>" \
-  -F "file=@/path/to/document.pdf"
-```
-
----
-
-## Quick Start
+## Setup
 
 ### Prerequisites
 
-- Docker & Docker Compose
-- AWS credentials (for S3)
-- OpenAI API key (or Ollama running locally)
+- Docker and Docker Compose
+- API keys/credentials required by configured providers (e.g., OpenAI and/or AWS S3), depending on usage
 
-### 1. Clone and configure
+### Configure
 
 ```bash
-git clone https://github.com/pallavanand305/RAG-AI-Knowledge-Assistant.git
-cd RAG-AI-Knowledge-Assistant
-cp .env.example .env
-# Edit .env with your secrets
+copy .env.example .env
 ```
 
-### 2. Start all services
+Update `.env` with required values (secrets, S3/LLM settings).
+
+## Run
 
 ```bash
 docker compose up --build
 ```
 
-### 3. Register a user and get a token
+Gateway default port (from compose): `http://localhost:8000`
+
+## Usage example
+
+Health check:
 
 ```bash
-curl -X POST http://localhost:8002/register \
-  -H "Content-Type: application/json" \
-  -d '{"username": "admin", "password": "securepass"}'
-
-curl -X POST http://localhost:8002/login \
-  -F "username=admin" -F "password=securepass"
+curl http://localhost:8000/api/v1/health
 ```
 
-### 4. Ingest a document
+Ask a question (through gateway):
 
 ```bash
-python scripts/ingest_sample.py --file docs/sample.pdf --token <your-jwt>
+curl -X POST http://localhost:8000/api/v1/query/ask ^
+  -H "Content-Type: application/json" ^
+  -d "{\"query\":\"What is in the uploaded documents?\",\"top_k\":5}"
 ```
 
-### 5. Ask a question
+## Notes
 
-```bash
-python scripts/ingest_sample.py --query "Summarize the document" --token <your-jwt>
-```
-
----
-
-## LLM Configuration
-
-Switch between providers via `.env`:
-
-```env
-# OpenAI
-LLM_PROVIDER=openai
-OPENAI_API_KEY=sk-...
-OPENAI_MODEL=gpt-3.5-turbo
-
-# Ollama (local, free)
-LLM_PROVIDER=ollama
-OLLAMA_BASE_URL=http://ollama:11434
-OLLAMA_MODEL=mistral
-```
-
----
-
-## Project Structure
-
-```
-RAG-AI-Knowledge-Assistant/
-├── services/
-│   ├── api-gateway-service/
-│   ├── auth-service/
-│   ├── document-ingestion-service/
-│   ├── embedding-service/
-│   ├── llm-orchestration-service/
-│   └── query-processing-service/
-├── shared/
-│   ├── configs/
-│   ├── schemas/
-│   └── utils/
-├── infra/
-│   └── kubernetes/
-├── tests/
-├── scripts/
-├── .github/workflows/
-├── docker-compose.yml
-├── .env.example
-└── README.md
-```
-
----
-
-## AWS Resource Naming
-
-```
-rag-s3-bucket-prod        # S3 document storage
-rag-ec2-backend-prod      # EC2 hosting
-rag-api-gateway-prod      # API Gateway
-rag-lambda-ingestion      # Optional Lambda trigger
-```
-
----
-
-## CI/CD
-
-| Workflow | Trigger | Action |
-|---|---|---|
-| ci-rag-build.yml | Push / PR | Lint, test, Docker build |
-| cd-rag-deploy.yml | Push to main | Build → ECR → Deploy to EC2 |
-
-Required GitHub Secrets:
-```
-AWS_ACCESS_KEY_ID
-AWS_SECRET_ACCESS_KEY
-AWS_ACCOUNT_ID
-EC2_HOST
-EC2_USER
-EC2_SSH_KEY
-SECRET_KEY
-OPENAI_API_KEY
-```
-
----
-
-## Kubernetes Deployment
-
-```bash
-kubectl apply -f infra/kubernetes/namespace.yaml
-kubectl apply -f infra/kubernetes/deployments.yaml
-kubectl apply -f infra/kubernetes/services.yaml
-```
-
----
-
-## Features
-
-- Document upload (PDF, TXT)
-- Text chunking + semantic embeddings
-- FAISS vector similarity search
-- RAG-powered question answering
-- Streaming responses (SSE)
-- JWT multi-user authentication
-- Chat history support
-- OpenAI + Ollama LLM support
-- Docker Compose local dev
-- Kubernetes production deployment
-- GitHub Actions CI/CD
-- AWS S3 document storage
-
----
-
-## License
-
-MIT
+- Some routes/services may require authentication and configured external services (S3/LLM). See service code and `.env.example` for exact requirements.
